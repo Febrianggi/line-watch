@@ -32,9 +32,10 @@ claimed = {}  # (line, sample_id) -> time handed to n8n
 
 @app.get("/alerts")
 def alerts():
-    """New alarms. Each one is held for 5 minutes so a slow agent run is not started twice."""
+    """At most one new alarm per call, so a failed agent run never loses the report of another unit.
+    The alarm is held for 5 minutes so a slow run is not started twice."""
     # ponytail: in-memory hold, fine for one API process; move it to the database when there are several
-    fresh = [a for a in core.alerts() if time.time() - claimed.get((a["line"], a["sample_id"]), 0) > 300]
+    fresh = [a for a in core.alerts() if time.time() - claimed.get((a["line"], a["sample_id"]), 0) > 300][:1]
     claimed.update({(a["line"], a["sample_id"]): time.time() for a in fresh})
     return fresh
 

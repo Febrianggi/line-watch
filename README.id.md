@@ -73,7 +73,7 @@ npx --allow-scripts=sqlite3 n8n@2.50.17
 Jalankan tiga perintah terakhir di terminal terpisah. npm 12 memblokir skrip pemasangan secara bawaan, jadi perintah terakhir mengizinkan satu skrip yang dibutuhkan n8n untuk database-nya. Lalu di n8n, http://localhost:5678:
 
 1. Buat workflow, buka menu **...**, pilih **Import**, lalu **From file**, dan pilih `n8n/line-watch-agent.json`. Pilih **Skip** bila n8n menawarkan connector.
-2. Buka node **Gemini** dan tambahkan credential berisi API key. Pilih model lain di sana bila model yang tertulis tidak tersedia.
+2. Buka node **Gemini** dan tambahkan credential berisi API key. File ini memakai Gemini 3.5 Flash-Lite, karena satu alarm butuh sekitar empat panggilan model dan model Flash yang lebih besar hanya memberi sedikit panggilan gratis per hari.
 3. Publish workflow. Laporan pertama muncul di aplikasi setelah sekitar satu menit.
 
 Untuk memakai model lokal, ganti node **Gemini** dengan **Ollama Chat Model** dan pilih model yang mendukung tool calling. Bagian lain tidak berubah.

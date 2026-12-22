@@ -80,6 +80,11 @@ class Flow(unittest.TestCase):
         self.assertFalse(more)
         self.assertEqual(core.load("S1")["ts"][-1], core.RATES["dates"][-1])
 
+    def test_api_hands_out_one_alarm_at_a_time(self):
+        import api
+        api.claimed.clear()
+        self.assertEqual([[a["line"] for a in api.alerts()] for _ in range(3)], [["B"], ["C"], []])
+
     def test_agent_cannot_approve_and_does_not_duplicate(self):
         core.add_action("B", "Cek pengisi", "drift")
         core.add_action("B", "Cek pengisi", "drift")
