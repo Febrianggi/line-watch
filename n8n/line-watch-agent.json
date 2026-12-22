@@ -1,0 +1,293 @@
+{
+  "id": "lineWatchAgent01",
+  "name": "Line Watch agent",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "jadwal",
+      "name": "Tiap menit",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://127.0.0.1:8000/alerts",
+        "options": {}
+      },
+      "id": "alarm",
+      "name": "Ambil alarm baru",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "line-watch",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "Pertanyaan dari Streamlit",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        220
+      ],
+      "webhookId": "5b0f6a52-3c1e-4d7a-9a44-1f2f0c7e8b11"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { prompt: $json.prompt ?? $json.body.question, question: $json.body?.question ?? null, line: $json.line ?? null, rules: $json.rules ?? null, sample_id: $json.sample_id ?? null } }}",
+        "options": {}
+      },
+      "id": "tugas",
+      "name": "Siapkan tugas",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        460,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "options": {
+          "systemMessage": "Kamu analis kualitas yang memantau dua jenis unit:\n- A, B, C: line pengisian. Satuannya gram.\n- S1 sampai S6: sistem. Sinyalnya persen perubahan per bulan, diambil dari data kurs sebagai contoh. Bahas sebagai sinyal sistem, jangan memberi analisis ekonomi, dan jangan menyebutnya data mesin asli.\n\nCara kerja:\n1. Panggil data_unit untuk setiap unit yang dibahas sebelum menyimpulkan apa pun.\n2. Bila ada aturan yang terlanggar, panggil baca_sop untuk unit dan aturan itu.\n3. Saat tugasnya berupa alarm, panggil usulkan_tindakan satu kali. Usulan diputuskan oleh supervisor, jadi jangan menulis bahwa tindakan sudah dilakukan.\n\nAturan menulis:\n- Bahasa Indonesia, paling banyak 120 kata.\n- Pakai hanya angka yang ada di hasil alat. Jangan menghitung sendiri.\n- Bedakan fakta dari dugaan. Data ini tidak membuktikan penyebab, jadi tulis penyebab sebagai hal yang perlu dicek.\n- Bila data tidak menjawab pertanyaan, katakan begitu. Tolak pertanyaan di luar pemantauan unit.",
+          "maxIterations": 10
+        }
+      },
+      "id": "agent",
+      "name": "Agent kualitas",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        700,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.8-flash",
+        "options": {}
+      },
+      "id": "model",
+      "name": "Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Ambil data kendali satu unit: status, batas kendali, Cpk, aturan yang terlanggar, dan 15 titik terakhir.",
+        "url": "=http://127.0.0.1:8000/line/{{ $fromAI('unit', `Kode unit, salah satu dari A, B, C, S1, S2, S3, S4, S5, S6`, 'string') }}",
+        "options": {}
+      },
+      "id": "data_unit",
+      "name": "data_unit",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        720,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Baca langkah tindakan untuk satu aturan yang terlanggar.",
+        "url": "=http://127.0.0.1:8000/sop/{{ $fromAI('unit', `Kode unit, salah satu dari A, B, C, S1, S2, S3, S4, S5, S6`, 'string') }}/{{ $fromAI('aturan', `Kode aturan, salah satu dari WE1, WE2, WE3, WE4, R1`, 'string') }}",
+        "options": {}
+      },
+      "id": "baca_sop",
+      "name": "baca_sop",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        880,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Kirim satu usulan tindakan ke supervisor untuk disetujui atau ditolak. Alat ini tidak menjalankan tindakan.",
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/actions",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "line",
+              "value": "={{ $fromAI('unit', `Kode unit, salah satu dari A, B, C, S1, S2, S3, S4, S5, S6`, 'string') }}"
+            },
+            {
+              "name": "title",
+              "value": "={{ $fromAI('judul', `Tindakan yang diusulkan, paling banyak 10 kata`, 'string') }}"
+            },
+            {
+              "name": "reason",
+              "value": "={{ $fromAI('alasan', `Alasan dari data, satu atau dua kalimat`, 'string') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "usulkan_tindakan",
+      "name": "usulkan_tindakan",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        1040,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/reports",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { ...$('Siapkan tugas').item.json, text: $json.output } }}",
+        "options": {}
+      },
+      "id": "simpan",
+      "name": "Simpan laporan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1160,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Tiap menit": {
+      "main": [
+        [
+          {
+            "node": "Ambil alarm baru",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ambil alarm baru": {
+      "main": [
+        [
+          {
+            "node": "Siapkan tugas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pertanyaan dari Streamlit": {
+      "main": [
+        [
+          {
+            "node": "Siapkan tugas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Siapkan tugas": {
+      "main": [
+        [
+          {
+            "node": "Agent kualitas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent kualitas": {
+      "main": [
+        [
+          {
+            "node": "Simpan laporan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent kualitas",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "data_unit": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent kualitas",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "baca_sop": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent kualitas",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "usulkan_tindakan": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent kualitas",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
