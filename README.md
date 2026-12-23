@@ -80,6 +80,21 @@ Run the last three in separate terminals. npm 12 blocks install scripts by defau
 
 To use a local model, replace the **Gemini** node with **Ollama Chat Model** and pick a model that supports tool calling. Nothing else changes.
 
+## How to run it online
+
+A hosted n8n cannot reach `api.py` on a laptop, so Streamlit sends the data with each request.
+
+1. Import `n8n/line-watch-online.json` in the hosted n8n. In **Dari Streamlit**, create a Header Auth credential with the name `x-line-watch-key` and a long random value. Add the Gemini key in **Gemini**, then publish.
+2. Deploy `app.py` on Streamlit Community Cloud with these secrets:
+
+```toml
+[n8n]
+url = "https://YOUR-NAME.app.n8n.cloud/webhook/line-watch-online"
+key = "the same random value"
+```
+
+3. Press **Buat satu laporan** to have the agent write up a waiting alarm. There is no schedule and the agent has no tools in this version. Stored data are lost when the app restarts.
+
 ## Files
 
 | File | Content |
@@ -90,6 +105,7 @@ To use a local model, replace the **Gemini** node with **Ollama Chat Model** and
 | `api.py` | HTTP endpoints for n8n |
 | `app.py` | Streamlit app |
 | `n8n/line-watch-agent.json` | Workflow: two triggers, one agent, three tools |
+| `n8n/line-watch-online.json` | Smaller workflow for a hosted n8n: one webhook, one agent |
 | `test_line_watch.py` | Tests, including the table above |
 
 ## Data source

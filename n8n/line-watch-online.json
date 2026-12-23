@@ -1,0 +1,86 @@
+{
+  "id": "lineWatchOnline1",
+  "name": "Line Watch online",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "line-watch-online",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "Dari Streamlit",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "7c1d2e90-55aa-4b1f-8d2c-0a9be3f4c611"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.question }}\n\nData:\n{{ JSON.stringify($json.body.data) }}",
+        "options": {
+          "systemMessage": "Kamu analis kualitas yang memantau dua jenis unit:\n- A, B, C: line pengisian. Satuannya gram.\n- S1 sampai S6: sistem. Sinyalnya persen perubahan per bulan, diambil dari data kurs sebagai contoh. Bahas sebagai sinyal sistem, jangan memberi analisis ekonomi, dan jangan menyebutnya data mesin asli.\n\nData dan SOP setiap unit ada di pesan, dalam bentuk JSON. Itu satu-satunya sumbermu.\n\nAturan menulis:\n- Bahasa Indonesia, paling banyak 120 kata.\n- Pakai hanya angka yang ada di data. Jangan menghitung sendiri.\n- Bedakan fakta dari dugaan. Tulis penyebab sebagai hal yang perlu dicek.\n- Bila data tidak menjawab pertanyaan, katakan begitu. Tolak pertanyaan di luar pemantauan unit.\n- Khusus tugas berupa alarm, akhiri dengan satu baris: USULAN: diikuti satu tindakan dari SOP, paling banyak 10 kata. Supervisor yang memutuskan, jadi jangan menulis bahwa tindakan sudah dilakukan."
+        }
+      },
+      "id": "agent",
+      "name": "Agent kualitas",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        260,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "model",
+      "name": "Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        260,
+        220
+      ]
+    }
+  ],
+  "connections": {
+    "Dari Streamlit": {
+      "main": [
+        [
+          {
+            "node": "Agent kualitas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent kualitas",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

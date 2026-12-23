@@ -78,6 +78,21 @@ Jalankan tiga perintah terakhir di terminal terpisah. npm 12 memblokir skrip pem
 
 Untuk memakai model lokal, ganti node **Gemini** dengan **Ollama Chat Model** dan pilih model yang mendukung tool calling. Bagian lain tidak berubah.
 
+## Cara menjalankan online
+
+n8n yang online tidak bisa menjangkau `api.py` di laptop, jadi Streamlit mengirim datanya bersama setiap permintaan.
+
+1. Impor `n8n/line-watch-online.json` di n8n online. Di **Dari Streamlit**, buat credential Header Auth dengan nama `x-line-watch-key` dan nilai acak yang panjang. Tambahkan key Gemini di **Gemini**, lalu publish.
+2. Deploy `app.py` di Streamlit Community Cloud dengan secrets ini:
+
+```toml
+[n8n]
+url = "https://NAMA-KAMU.app.n8n.cloud/webhook/line-watch-online"
+key = "nilai acak yang sama"
+```
+
+3. Tekan **Buat satu laporan** supaya agent menulis laporan untuk alarm yang menunggu. Versi ini tidak punya jadwal, dan agent-nya tidak memakai alat. Data yang tersimpan hilang saat aplikasi dimulai ulang.
+
 ## Isi repo
 
 | File | Isi |
@@ -88,6 +103,7 @@ Untuk memakai model lokal, ganti node **Gemini** dengan **Ollama Chat Model** da
 | `api.py` | Endpoint HTTP untuk n8n |
 | `app.py` | Aplikasi Streamlit |
 | `n8n/line-watch-agent.json` | Workflow: dua pemicu, satu agent, tiga alat |
+| `n8n/line-watch-online.json` | Workflow yang lebih kecil untuk n8n online: satu webhook, satu agent |
 | `test_line_watch.py` | Pengujian, termasuk tabel di atas |
 
 ## Sumber data

@@ -6,7 +6,11 @@ import streamlit as st
 
 import core, spc
 
-WEBHOOK = "http://127.0.0.1:5678/webhook/line-watch"
+try:
+    ONLINE = st.secrets["n8n"]  # url and key of an n8n server that cannot reach api.py
+except (KeyError, FileNotFoundError):
+    ONLINE = None
+WEBHOOK = ONLINE["url"] if ONLINE else "http://127.0.0.1:5678/webhook/line-watch"
 INK, MUTED, ALARM = "#0b5c7a", "#5b6b73", "#c0361b"
 KINDS = {"normal": "Normal", "geser": "Rata-rata bergeser 2 g", "drift": "Drift perlahan", "variasi": "Variasi melebar"}
 num = lambda v, d=2: f"{v:.{d}f}".replace(".", ",")
@@ -97,13 +101,39 @@ def agent():
     st.subheader("Laporan agent")
     reports = core.rows("report")
     if not reports:
-        st.write("Belum ada laporan. Aktifkan workflow n8n, lalu tunggu satu menit.")
+        st.write("Belum ada laporan. " + ("Tekan Buat satu laporan." if ONLINE else "Aktifkan workflow n8n, lalu tunggu satu menit."))
     for i, r in enumerate(reports[:8]):
         with st.expander(r["question"] or f"Alarm unit {r['line']} ({r['rules']})", expanded=i == 0):
             st.markdown(f":small[{r['ts'].replace('T', ' ')}]")
             st.write(r["text"])
             if r["unknown"]:
                 st.warning(f"Angka ini tidak ada di data: {r['unknown']}. Periksa sebelum dipakai.")
+
+
+def ask(question, alarm=None):
+    """Send a question to n8n. Online, the data travels with it and the answer is stored here; locally, n8n does both."""
+    if not ONLINE:
+        requests.post(WEBHOOK, json={"question": question}, timeout=90).raise_for_status()
+        return
+    data = {u: {**(s := core.summary(u)), "sop": {r: core.sop(u, r) for r in s["aturan_terakhir"]}}
+            for u in ([alarm["line"]] if alarm else core.UNITS)}
+    r = requests.post(WEBHOOK, json={"question": question, "data": data}, headers={"x-line-watch-key": ONLINE["key"]}, timeout=90)
+    r.raise_for_status()
+    text, _, proposal = r.json()["output"].partition("USULAN:")
+    if alarm:
+        core.add_report(text.strip(), alarm["line"], None, alarm["rules"], alarm["sample_id"])
+        if proposal.strip():
+            core.add_action(alarm["line"], proposal.strip(), f"Aturan terlanggar: {alarm['rules']}. Alasan lengkap ada di laporan agent.")
+    else:
+        core.add_report(text.strip(), None, question)
+
+
+def try_ask(*args):
+    with st.spinner("Agent sedang membaca data"):
+        try:
+            ask(*args)
+        except (requests.RequestException, KeyError):
+            st.error("Agent belum bisa dihubungi. Pastikan n8n berjalan, workflow aktif, dan API key terpasang.")
 
 
 left, right = st.columns([3, 2], gap="large")
@@ -115,9 +145,10 @@ with right:
         q = st.text_input("Pertanyaan", placeholder="Unit mana yang paling perlu dicek?")
         sent = st.form_submit_button("Kirim")
     if sent and q.strip():
-        with st.spinner("Agent sedang membaca data"):
-            try:
-                requests.post(WEBHOOK, json={"question": q}, timeout=90).raise_for_status()
-            except requests.RequestException:
-                st.error("Agent belum bisa dihubungi. Pastikan n8n berjalan, workflow aktif, dan API key terpasang.")
+        try_ask(q)
+    if ONLINE and (waiting := core.alerts()):
+        st.write("Alarm menunggu laporan: " + ", ".join(f"unit {a['line']}" for a in waiting) + ".")
+        if st.button("Buat satu laporan", type="primary"):
+            try_ask(waiting[0]["prompt"], waiting[0])
+            st.rerun()
     agent()
