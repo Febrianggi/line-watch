@@ -91,7 +91,7 @@ url = "https://NAMA-KAMU.app.n8n.cloud/webhook/line-watch-online"
 key = "nilai acak yang sama"
 ```
 
-3. Tekan **Buat satu laporan** supaya agent menulis laporan untuk alarm yang menunggu. Versi ini tidak punya jadwal, dan agent-nya tidak memakai alat. Data yang tersimpan hilang saat aplikasi dimulai ulang.
+3. Pilih unit yang alarmnya menunggu, lalu tekan **Buat laporan** supaya agent menulis laporannya. Versi ini tidak punya jadwal, dan agent-nya tidak memakai alat. Data yang tersimpan hilang saat aplikasi dimulai ulang.
 
 ## Isi repo
 

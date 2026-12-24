@@ -93,7 +93,7 @@ url = "https://YOUR-NAME.app.n8n.cloud/webhook/line-watch-online"
 key = "the same random value"
 ```
 
-3. Press **Buat satu laporan** to have the agent write up a waiting alarm. There is no schedule and the agent has no tools in this version. Stored data are lost when the app restarts.
+3. Choose a unit with a waiting alarm and press **Buat laporan** to have the agent write it up. There is no schedule and the agent has no tools in this version. Stored data are lost when the app restarts.
 
 ## Files
 

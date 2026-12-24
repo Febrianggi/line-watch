@@ -46,9 +46,12 @@ st.title("Line Watch")
 st.write("Peta kendali untuk line pengisian dan sistem, dengan laporan dari AI agent.")
 
 with st.sidebar:
-    systems = st.radio("Sumber data", (False, True), format_func=lambda s: "Sistem (data kurs)" if s else "Line pengisian (simulasi)")
-    line = st.selectbox("Unit", core.SYSTEMS if systems else core.LINES, index=0 if systems else 1, key=f"unit{systems}",
+    last = st.query_params.get("unit")  # keeps the chosen unit after a reload
+    systems = st.radio("Sumber data", (False, True), index=int(last in core.SYSTEMS), format_func=lambda s: "Sistem (data kurs)" if s else "Line pengisian (simulasi)")
+    units = list(core.SYSTEMS if systems else core.LINES)
+    line = st.selectbox("Unit", units, index=units.index(last) if last in units else 0 if systems else 1, key=f"unit{systems}",
                         format_func=lambda u: f"{u} (kurs {core.SYSTEMS[u]})" if systems else f"Line {u}")
+    st.query_params["unit"] = line
     name = f"Sistem {line}" if systems else f"Line {line}"
     st.subheader("Tambah data")
     if systems:
@@ -101,7 +104,7 @@ def agent():
     st.subheader("Laporan agent")
     reports = core.rows("report")
     if not reports:
-        st.write("Belum ada laporan. " + ("Tekan Buat satu laporan." if ONLINE else "Aktifkan workflow n8n, lalu tunggu satu menit."))
+        st.write("Belum ada laporan. " + ("Pilih unit yang punya alarm, lalu buat laporannya." if ONLINE else "Aktifkan workflow n8n, lalu tunggu satu menit."))
     for i, r in enumerate(reports[:8]):
         with st.expander(r["question"] or f"Alarm unit {r['line']} ({r['rules']})", expanded=i == 0):
             st.markdown(f":small[{r['ts'].replace('T', ' ')}]")
@@ -148,7 +151,10 @@ with right:
         try_ask(q)
     if ONLINE and (waiting := core.alerts()):
         st.write("Alarm menunggu laporan: " + ", ".join(f"unit {a['line']}" for a in waiting) + ".")
-        if st.button("Buat satu laporan", type="primary"):
-            try_ask(waiting[0]["prompt"], waiting[0])
+        mine = next((a for a in waiting if a["line"] == line), None)
+        if not mine:
+            st.write(f"{name} tidak punya alarm yang menunggu. Pilih unit lain di panel kiri.")
+        elif st.button(f"Buat laporan {name}", type="primary"):
+            try_ask(mine["prompt"], mine)
             st.rerun()
     agent()
