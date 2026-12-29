@@ -88,10 +88,10 @@ def monitor():
 @st.fragment(run_every=10)
 def agent():
     st.subheader("Usulan tindakan")
-    actions = core.rows("action")
+    actions = core.rows("action", 5)
     if not actions:
         st.write("Belum ada usulan. Agent mengirim usulan saat alarm berbunyi.")
-    for act in actions[:5]:
+    for act in actions:
         with st.container(border=True):
             st.markdown(f"**Unit {act['line']}: {act['title']}**")
             st.write(act["reason"])
@@ -102,10 +102,10 @@ def agent():
             else:
                 st.markdown(f":small[Sudah {act['status']}.]")
     st.subheader("Laporan agent")
-    reports = core.rows("report")
+    reports = core.rows("report", 8)
     if not reports:
         st.write("Belum ada laporan. " + ("Pilih unit yang punya alarm, lalu buat laporannya." if ONLINE else "Aktifkan workflow n8n, lalu tunggu satu menit."))
-    for i, r in enumerate(reports[:8]):
+    for i, r in enumerate(reports):
         with st.expander(r["question"] or f"Alarm unit {r['line']} ({r['rules']})", expanded=i == 0):
             st.markdown(f":small[{r['ts'].replace('T', ' ')}]")
             st.write(r["text"])

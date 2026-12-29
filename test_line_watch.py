@@ -1,6 +1,7 @@
 """python -m unittest"""
 import tempfile, unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -71,6 +72,27 @@ class Flow(unittest.TestCase):
         b = first["B"]
         core.add_report("ok", "B", rules=b["rules"], sample_id=b["sample_id"])
         self.assertEqual({a["line"] for a in core.alerts()}, {"C"})
+
+    def test_analysis_runs_only_for_new_data(self):
+        first = core.load("A")
+        with patch.object(spc, "analyze", wraps=spc.analyze) as analyze:
+            self.assertEqual(core.load("A")["ts"], first["ts"])
+            self.assertEqual(analyze.call_count, 0)
+            core.add_sample("A")
+            self.assertEqual(len(core.load("A")["ts"]), len(first["ts"]) + 1)
+            self.assertEqual(analyze.call_count, 1)
+            core.reset()
+            self.assertGreater(core.load("A")["id"][0], first["id"][-1])
+            self.assertEqual(analyze.call_count, 2)
+
+    def test_changing_a_result_keeps_the_cache(self):
+        first = core.load("A")
+        expected = len(first["ts"])
+        first["ts"].append("changed")
+        first["rules"][-1].append("changed")
+        again = core.load("A")
+        self.assertEqual(len(again["ts"]), expected)
+        self.assertNotIn("changed", again["rules"][-1])
 
     def test_replay_real_months(self):
         self.assertTrue(core.add_sample("S1"))

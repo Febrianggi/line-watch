@@ -1,4 +1,5 @@
 """Storage and rules shared by the API (for n8n) and the Streamlit app."""
+from copy import deepcopy
 import json, re, sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta
@@ -53,6 +54,7 @@ def db():
     con.row_factory = sqlite3.Row
     con.executescript("""
         CREATE TABLE IF NOT EXISTS sample(id INTEGER PRIMARY KEY AUTOINCREMENT, line TEXT, ts TEXT, x TEXT);
+        CREATE INDEX IF NOT EXISTS sample_line_id ON sample(line, id);
         CREATE TABLE IF NOT EXISTS report(id INTEGER PRIMARY KEY, ts TEXT, line TEXT, question TEXT, text TEXT,
                                           rules TEXT, sample_id INTEGER, unknown TEXT);
         CREATE TABLE IF NOT EXISTS action(id INTEGER PRIMARY KEY, ts TEXT, line TEXT, title TEXT, reason TEXT,
@@ -114,11 +116,21 @@ def add_sample(line, kind="normal"):
         return True
 
 
+_loaded = {}  # (database, unit) -> (version, analysis)
+
+
 def load(line):
+    """Analysis of one unit. Samples are only added or cleared and ids are never reused, so an unchanged count and last id mean unchanged data."""
+    key = str(DB), line
     with db() as con:
+        version = tuple(con.execute("SELECT COUNT(*), MAX(id) FROM sample WHERE line=?", (line,)).fetchone())
+        if key in _loaded and _loaded[key][0] == version:
+            return deepcopy(_loaded[key][1])
         rows = con.execute("SELECT * FROM sample WHERE line=? ORDER BY id", (line,)).fetchall()
     a = spc.analyze([json.loads(r["x"]) for r in rows], *((LSL, USL) if line in LINES else ()))
-    return {**a, "id": [r["id"] for r in rows], "ts": [r["ts"] for r in rows]}
+    a = {**a, "id": [r["id"] for r in rows], "ts": [r["ts"] for r in rows]}
+    _loaded[key] = version, a
+    return deepcopy(a)
 
 
 def summary(line, n=15):
@@ -190,7 +202,7 @@ def decide(action_id, status):
         con.execute("UPDATE action SET status=? WHERE id=? AND status='menunggu'", (status, action_id))
 
 
-def rows(table):
+def rows(table, n=20):
     assert table in ("report", "action")
     with db() as con:
-        return [dict(r) for r in con.execute(f"SELECT * FROM {table} ORDER BY id DESC LIMIT 20")]
+        return [dict(r) for r in con.execute(f"SELECT * FROM {table} ORDER BY id DESC LIMIT ?", (n,))]
