@@ -16,6 +16,7 @@ KINDS = {"normal": "Normal", "geser": "Rata-rata bergeser 2 g", "drift": "Drift 
 num = lambda v, d=2: f"{v:.{d}f}".replace(".", ",")
 
 st.set_page_config(page_title="Line Watch", layout="wide")
+st.html("<style>[data-testid=stMain],[data-testid=stSidebarContent]{scrollbar-width:none!important}</style>")  # no side bar, the page still scrolls
 core.seed()
 
 
